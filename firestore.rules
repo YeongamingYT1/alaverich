@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    match /services/{id} { allow read: if true; allow write: if signedIn(); }
+    match /portfolio/{id} { allow read: if true; allow write: if signedIn(); }
+    match /reviews/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['name','serviceId','rating','text','createdAt']);
+      allow update, delete: if signedIn();
+    }
+    match /leads/{id} {
+      allow create: if true;
+      allow read, update, delete: if signedIn();
+    }
+    match /messages/{id} {
+      allow create: if true;
+      allow read, update, delete: if signedIn();
+    }
+    match /settings/{id} { allow read: if true; allow write: if signedIn(); }
+  }
+}

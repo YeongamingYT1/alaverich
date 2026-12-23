@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="night" data-biome="village">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daftar Sebagai Klien — Alaverich Jasa Digital</title>
+<meta name="description" content="Daftar sebagai klien Alaverich Jasa Digital. Pilih layanan website, redesign, social media design, atau video editing, lalu kirim kebutuhan Anda.">
+<meta name="keywords" content="daftar klien, konsultasi jasa digital, jasa website, Alaverich">
+<meta property="og:title" content="Daftar Sebagai Klien — Alaverich Jasa Digital">
+<meta property="og:description" content="Pilih layanan, isi kebutuhan, tim kami menghubungi Anda.">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="hud">
+  <div class="wrap hud-inner">
+    <a class="brand" href="index.html">
+      <img src="assets/img/logo-mark.png" alt="Logo Alaverich">
+      <span class="brand-txt"><b>ALAVERICH</b><span>Jasa Digital</span></span>
+    </a>
+    <nav class="nav">
+      <a href="index.html">Beranda</a>
+      <a href="portfolio.html">Portofolio</a>
+      <a href="about.html">Tentang</a>
+      <a href="daftar.html">Daftar Klien</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+    <div class="hud-actions">
+      <a class="btn sm" href="daftar.html">Mulai Proyek</a>
+      <button class="icon-btn burger" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<section style="padding-top:56px">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="sec-tag reveal">Quest // Pendaftaran Klien</div>
+        <h2 class="reveal d1" id="formTitle">Daftar Sebagai Klien</h2>
+      </div>
+      <p class="lead reveal d2" id="formNote">Isi data berikut, tim kami menghubungi Anda dalam 1x24 jam.</p>
+    </div>
+
+    <div class="grid-2" style="align-items:start">
+      <div class="panel panel-pad corner reveal">
+        <form id="clientForm">
+          <div class="field">
+            <label>Nama Lengkap</label>
+            <input class="input" name="name" required placeholder="Nama Anda">
+          </div>
+          <div class="field">
+            <label>Nama Brand / Usaha</label>
+            <input class="input" name="brand" placeholder="Opsional">
+          </div>
+          <div class="field">
+            <label>WhatsApp</label>
+            <input class="input" name="phone" required placeholder="08xxxxxxxxxx">
+          </div>
+          <div class="field">
+            <label>Email</label>
+            <input class="input" type="email" name="email" placeholder="nama@email.com">
+          </div>
+          <div class="field">
+            <label>Layanan yang Dibutuhkan</label>
+            <div class="opt-grid" id="serviceOpts"></div>
+          </div>
+          <div class="field">
+            <label>Perkiraan Budget</label>
+            <select name="budget">
+              <option value="">Belum tahu</option>
+              <option>Di bawah Rp 1.000.000</option>
+              <option>Rp 1.000.000 – Rp 3.000.000</option>
+              <option>Rp 3.000.000 – Rp 7.000.000</option>
+              <option>Di atas Rp 7.000.000</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Ceritakan Kebutuhan Anda</label>
+            <textarea name="message" required placeholder="Contoh: butuh website company profile 5 halaman, sudah punya domain."></textarea>
+          </div>
+          <button class="btn block" type="submit">Kirim Pendaftaran</button>
+        </form>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="panel panel-pad corner reveal d1">
+          <h3 style="margin-bottom:12px">Setelah Anda mengirim</h3>
+          <div class="grid-2" style="gap:12px">
+            <div><div class="mono" style="color:var(--gold)">01</div><p class="lead" style="font-size:14px;margin:6px 0 0">Kami baca kebutuhan Anda.</p></div>
+            <div><div class="mono" style="color:var(--gold)">02</div><p class="lead" style="font-size:14px;margin:6px 0 0">Kami hubungi via WhatsApp.</p></div>
+            <div><div class="mono" style="color:var(--gold)">03</div><p class="lead" style="font-size:14px;margin:6px 0 0">Anda terima rencana & biaya.</p></div>
+            <div><div class="mono" style="color:var(--gold)">04</div><p class="lead" style="font-size:14px;margin:6px 0 0">Proyek mulai dikerjakan.</p></div>
+          </div>
+        </div>
+        <div class="panel panel-pad corner reveal d2">
+          <h3 style="margin-bottom:10px">Butuh jawaban cepat?</h3>
+          <p class="lead" style="font-size:14px;margin:0 0 16px">Hubungi kami langsung lewat WhatsApp.</p>
+          <a class="btn ghost" href="https://wa.me/6281234567890" target="_blank" rel="noopener">Chat WhatsApp</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-bottom" style="border-top:none;margin-top:0;padding-top:0">
+      <span>© 2026 Alaverich Jasa Digital.</span>
+      <a href="index.html">Kembali ke Beranda</a>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/js/app.js"></script>
+<script>
+let SERVICES = [], selectedService = "";
+
+document.addEventListener("store:ready", async () => {
+  SERVICES = (await Store.list("services")).filter(s => s.active !== false);
+  const settings = await Store.getSettings();
+  if (settings.formTitle) document.getElementById("formTitle").textContent = settings.formTitle;
+  if (settings.formNote) document.getElementById("formNote").textContent = settings.formNote;
+
+  const opts = document.getElementById("serviceOpts");
+  opts.innerHTML = SERVICES.map(s => `
+    <div class="opt" data-id="${s.id}">
+      <b>${UI.esc(s.name)}</b>
+      <span>${UI.esc(s.price || "")}</span>
+    </div>`).join("");
+  opts.querySelectorAll(".opt").forEach(o => o.onclick = () => {
+    opts.querySelectorAll(".opt").forEach(x => x.classList.remove("selected"));
+    o.classList.add("selected");
+    selectedService = o.dataset.id;
+  });
+
+  document.getElementById("clientForm").onsubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedService) { UI.toast("Pilih layanan terlebih dahulu."); return; }
+    const fd = new FormData(e.target);
+    const svc = SERVICES.find(s => s.id === selectedService);
+    await Store.add("leads", {
+      name: fd.get("name"), brand: fd.get("brand"), phone: fd.get("phone"),
+      email: fd.get("email"), serviceId: selectedService, serviceName: svc ? svc.name : "",
+      budget: fd.get("budget"), message: fd.get("message"),
+      status: "baru", createdAt: Date.now()
+    });
+    e.target.reset();
+    opts.querySelectorAll(".opt").forEach(x => x.classList.remove("selected"));
+    selectedService = "";
+    UI.toast("Pendaftaran terkirim. Kami akan menghubungi Anda.");
+  };
+});
+</script>
+</body>
+</html>

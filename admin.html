@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="night" data-biome="village">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel — Alaverich Jasa Digital</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-wrap" id="loginView">
+  <div class="panel login-card corner">
+    <div class="brand">
+      <img src="assets/img/logo-mark.png" alt="Logo Alaverich">
+      <span class="brand-txt"><b>ALAVERICH</b><span>Admin Panel</span></span>
+    </div>
+    <h2>Masuk Admin</h2>
+    <p id="loginHint">Kelola portofolio, layanan, ulasan, dan pesan klien.</p>
+    <form id="loginForm">
+      <div class="field">
+        <label>Email</label>
+        <input class="input" type="email" id="loginEmail" required placeholder="admin@alaverich.id">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input class="input" type="password" id="loginPass" required placeholder="••••••••">
+      </div>
+      <button class="btn block" type="submit">Masuk</button>
+    </form>
+    <p style="margin-top:16px;font-size:12px;color:var(--ink-mute);text-align:center" id="modeNote"></p>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="admin-shell" id="adminView" style="display:none">
+  <aside class="admin-side">
+    <a class="brand" href="index.html">
+      <img src="assets/img/logo-mark.png" alt="Logo Alaverich">
+      <span class="brand-txt"><b>ALAVERICH</b><span>Admin</span></span>
+    </a>
+    <nav class="admin-nav" id="adminNav">
+      <button data-tab="dash" class="active">Dashboard</button>
+      <button data-tab="portfolio">Portofolio</button>
+      <button data-tab="services">Layanan & Harga</button>
+      <button data-tab="leads">Pesanan / Leads</button>
+      <button data-tab="messages">Pesan Masuk</button>
+      <button data-tab="reviews">Ulasan</button>
+      <button data-tab="settings">Form Pendaftaran</button>
+    </nav>
+    <div style="margin-top:24px;border-top:1px solid var(--line);padding-top:16px">
+      <button class="btn ghost sm block" id="logoutBtn">Keluar</button>
+      <a class="btn ghost sm block" href="index.html" style="margin-top:8px">Lihat Situs</a>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-top">
+      <div>
+        <div class="mono" id="tabLabel">DASHBOARD</div>
+        <h2 id="tabTitle" style="font-size:26px">Ringkasan</h2>
+      </div>
+      <span class="badge-live" id="modeBadge">Mode lokal</span>
+    </div>
+    <div id="tabContent"></div>
+  </main>
+</div>
+
+<!-- MODAL -->
+<div class="modal-back" id="modalBack">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3 id="modalTitle">Form</h3>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script type="module" src="assets/js/app.js"></script>
+<script>
+let SERVICES = [], PORTFOLIO = [], LEADS = [], MESSAGES = [], REVIEWS = [], SETTINGS = {};
+let currentTab = "dash";
+
+/* ---------- AUTH ---------- */
+document.addEventListener("store:ready", async () => {
+  const mode = Store.getMode();
+  document.getElementById("modeBadge").textContent = mode === "firebase" ? "Firebase aktif" : "Mode lokal (demo)";
+  document.getElementById("modeNote").textContent = mode === "firebase"
+    ? "Login memakai Firebase Authentication."
+    : "Firebase belum dikonfigurasi — data tersimpan di browser ini saja. Isi FIREBASE_CONFIG di assets/js/app.js untuk mode produksi.";
+
+  if (mode === "firebase") {
+    const { au, auth } = window.__fb;
+    au.onAuthStateChanged(auth, user => {
+      if (user) showAdmin(); else showLogin();
+    });
+  } else {
+    if (sessionStorage.getItem("alaverich_admin") === "1") showAdmin(); else showLogin();
+  }
+});
+
+function showLogin() {
+  document.getElementById("loginView").style.display = "grid";
+  document.getElementById("adminView").style.display = "none";
+}
+function showAdmin() {
+  document.getElementById("loginView").style.display = "none";
+  document.getElementById("adminView").style.display = "grid";
+  loadAll();
+}
+
+document.getElementById("loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const email = document.getElementById("loginEmail").value.trim();
+  const pass = document.getElementById("loginPass").value;
+  if (Store.getMode() === "firebase") {
+    try {
+      const { au, auth } = window.__fb;
+      await au.signInWithEmailAndPassword(auth, email, pass);
+    } catch (err) {
+      UI.toast("Login gagal: " + (err.code || err.message));
+    }
+  } else {
+    // mode demo lokal
+    if (email && pass.length >= 4) {
+      sessionStorage.setItem("alaverich_admin", "1");
+      showAdmin();
+    } else {
+      UI.toast("Isi email dan password minimal 4 karakter.");
+    }
+  }
+};
+
+document.getElementById("logoutBtn").onclick = async () => {
+  if (Store.getMode() === "firebase") {
+    const { au, auth } = window.__fb;
+    await au.signOut(auth);
+  } else {
+    sessionStorage.removeItem("alaverich_admin");
+    showLogin();
+  }
+};
+
+/* ---------- DATA ---------- */
+async function loadAll() {
+  const c = document.getElementById("tabContent");
+  try {
+    // Seed the service catalogue on first admin login if Firestore is empty.
+    await Store.ensureDefaults();
+    [SERVICES, PORTFOLIO, LEADS, MESSAGES, REVIEWS] = await Promise.all([
+      Store.list("services"), Store.list("portfolio"), Store.list("leads"),
+      Store.list("messages"), Store.list("reviews")
+    ]);
+    SETTINGS = await Store.getSettings();
+    renderTab();
+  } catch (error) {
+    console.error("Gagal memuat data admin:", error);
+    c.innerHTML = `<div class="panel panel-pad"><h3>Data Firebase gagal dimuat</h3><p class="lead">Periksa Firestore Database dan Security Rules. Detail: ${UI.esc(error.message || error)}</p><button class="btn sm" id="retryLoad">Coba lagi</button></div>`;
+    document.getElementById("retryLoad").onclick = loadAll;
+  }
+}
+
+document.getElementById("adminNav").onclick = (e) => {
+  const b = e.target.closest("button[data-tab]");
+  if (!b) return;
+  currentTab = b.dataset.tab;
+  document.querySelectorAll("#adminNav button").forEach(x => x.classList.toggle("active", x === b));
+  renderTab();
+};
+
+const TITLES = {
+  dash: ["DASHBOARD", "Ringkasan"],
+  portfolio: ["PORTOFOLIO", "Kelola Portofolio"],
+  services: ["LAYANAN", "Layanan & Harga"],
+  leads: ["LEADS", "Pesanan / Pendaftaran Klien"],
+  messages: ["PESAN", "Pesan Masuk"],
+  reviews: ["ULASAN", "Kelola Ulasan"],
+  settings: ["PENGATURAN", "Form Pendaftaran Klien"]
+};
+
+function renderTab() {
+  document.getElementById("tabLabel").textContent = TITLES[currentTab][0];
+  document.getElementById("tabTitle").textContent = TITLES[currentTab][1];
+  const c = document.getElementById("tabContent");
+  if (currentTab === "dash") c.innerHTML = viewDash();
+  if (currentTab === "portfolio") c.innerHTML = viewPortfolio();
+  if (currentTab === "services") c.innerHTML = viewServices();
+  if (currentTab === "leads") c.innerHTML = viewLeads();
+  if (currentTab === "messages") c.innerHTML = viewMessages();
+  if (currentTab === "reviews") c.innerHTML = viewReviews();
+  if (currentTab === "settings") c.innerHTML = viewSettings();
+  bindTab();
+}
+
+/* ---------- DASHBOARD ---------- */
+function viewDash() {
+  const newLeads = LEADS.filter(l => l.status === "baru").length;
+  return `
+    <div class="kpi-grid">
+      <div class="kpi"><b>${PORTFOLIO.length}</b><span>Portofolio</span></div>
+      <div class="kpi"><b>${SERVICES.length}</b><span>Layanan</span></div>
+      <div class="kpi"><b>${newLeads}</b><span>Leads Baru</span></div>
+      <div class="kpi"><b>${REVIEWS.length}</b><span>Ulasan</span></div>
+    </div>
+    <div class="panel panel-pad corner">
+      <h3 style="margin-bottom:12px">Aktivitas terbaru</h3>
+      ${LEADS.slice(0, 5).map(l => `<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line-soft);font-size:13px">
+        <span><b>${UI.esc(l.name)}</b> — ${UI.esc(l.serviceName || "")}</span>
+        <span class="tag ${l.status === "baru" ? "warn" : "ok"}">${UI.esc(l.status || "baru")}</span>
+      </div>`).join("") || `<div class="empty">Belum ada pendaftaran klien.</div>`}
+    </div>`;
+}
+
+/* ---------- PORTFOLIO ---------- */
+function viewPortfolio() {
+  return `
+    <div style="display:flex;justify-content:flex-end;margin-bottom:16px">
+      <button class="btn sm" id="addPortfolio">+ Tambah Portofolio</button>
+    </div>
+    <div class="panel" style="overflow:auto">
+      <table class="table">
+        <thead><tr><th>Judul</th><th>Layanan</th><th>Klien</th><th>Tahun</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${PORTFOLIO.map(p => {
+            const svc = SERVICES.find(s => s.id === p.serviceId);
+            return `<tr>
+              <td><b>${UI.esc(p.title)}</b></td>
+              <td>${UI.esc(svc ? svc.name : "-")}</td>
+              <td>${UI.esc(p.client || "-")}</td>
+              <td>${UI.esc(p.year || "-")}</td>
+              <td style="white-space:nowrap">
+                <button class="btn ghost sm" data-edit-p="${p.id}">Ubah</button>
+                <button class="btn danger sm" data-del-p="${p.id}">Hapus</button>
+              </td>
+            </tr>`;
+          }).join("") || `<tr><td colspan="5"><div class="empty">Belum ada portofolio.</div></td></tr>`}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function portfolioForm(p = {}) {
+  const f = p.fields || {};
+  return `
+    <form id="portfolioForm">
+      <div class="field"><label>Judul Proyek</label><input class="input" name="title" required value="${UI.esc(p.title || "")}"></div>
+      <div class="field"><label>Layanan</label>
+        <select name="serviceId" required ${SERVICES.length ? "" : "disabled"}>
+          ${SERVICES.map(s => `<option value="${s.id}" ${p.serviceId === s.id ? "selected" : ""}>${UI.esc(s.name)}</option>`).join("")}
+        </select>
+        ${SERVICES.length ? "" : `<small style="color:var(--ink-mute)">Belum ada layanan. Tambahkan layanan terlebih dahulu.</small>`}
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>Klien</label><input class="input" name="client" value="${UI.esc(p.client || "")}"></div>
+        <div class="field"><label>Tahun</label><input class="input" name="year" value="${UI.esc(p.year || "")}"></div>
+      </div>
+      <div class="field"><label>Ringkasan</label><textarea name="summary">${UI.esc(p.summary || "")}</textarea></div>
+      <div class="field"><label>URL Gambar Cover</label><input class="input" name="cover" value="${UI.esc(p.cover || "")}" placeholder="https://..."><small style="color:var(--ink-mute)">Gunakan URL gambar publik, misalnya gambar yang sudah diunggah ke GitHub Pages.</small></div>
+      <div class="field"><label>Media (satu URL per baris, awali "video:" untuk video)</label>
+        <textarea name="media" placeholder="https://...jpg&#10;video:https://...mp4">${UI.esc((p.media || []).map(m => (m.type === "video" ? "video:" : "") + m.url).join("\n"))}</textarea>
+      </div>
+      <div class="field"><label>Upload Gambar dari Device</label><input class="input" type="file" id="coverUpload" accept="image/*"></div>
+      <div class="grid-2">
+        <div class="field"><label>Link Website</label><input class="input" name="websiteUrl" value="${UI.esc(f.websiteUrl || "")}"></div>
+        <div class="field"><label>Instagram Klien</label><input class="input" name="instagram" value="${UI.esc(f.instagram || "")}"></div>
+      </div>
+      <div class="field"><label>Catatan</label><input class="input" name="notes" value="${UI.esc(f.notes || "")}"></div>
+      <button class="btn block" type="submit">Simpan</button>
+    </form>`;
+}
+
+/* ---------- SERVICES ---------- */
+function viewServices() {
+  return `
+    <div style="display:flex;justify-content:flex-end;margin-bottom:16px">
+      <button class="btn sm" id="addService">+ Tambah Layanan</button>
+    </div>
+    <div class="panel" style="overflow:auto">
+      <table class="table">
+        <thead><tr><th>Nama</th><th>Harga</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${SERVICES.map(s => `<tr>
+            <td><b>${UI.esc(s.name)}</b><br><span style="color:var(--ink-mute);font-size:12px">${UI.esc(s.desc || "")}</span></td>
+            <td>${UI.esc(s.price || "-")}</td>
+            <td><span class="tag ${s.active === false ? "bad" : "ok"}">${s.active === false ? "Nonaktif" : "Aktif"}</span></td>
+            <td style="white-space:nowrap">
+              <button class="btn ghost sm" data-edit-s="${s.id}">Ubah</button>
+              <button class="btn danger sm" data-del-s="${s.id}">Hapus</button>
+            </td>
+          </tr>`).join("") || `<tr><td colspan="4"><div class="empty">Belum ada layanan.</div></td></tr>`}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function serviceForm(s = {}) {
+  return `
+    <form id="serviceForm">
+      <div class="field"><label>Nama Layanan</label><input class="input" name="name" required value="${UI.esc(s.name || "")}"></div>
+      <div class="field"><label>Deskripsi</label><textarea name="desc">${UI.esc(s.desc || "")}</textarea></div>
+      <div class="field"><label>Harga</label><input class="input" name="price" value="${UI.esc(s.price || "")}" placeholder="Mulai Rp 1.500.000"></div>
+      <div class="field"><label>Ikon</label>
+        <select name="icon">
+          ${["code","refresh","image","video","sword","shield","map","star"].map(i => `<option value="${i}" ${s.icon === i ? "selected" : ""}>${i}</option>`).join("")}
+        </select>
+      </div>
+      <div class="field"><label>Status</label>
+        <select name="active">
+          <option value="true" ${s.active !== false ? "selected" : ""}>Aktif</option>
+          <option value="false" ${s.active === false ? "selected" : ""}>Nonaktif</option>
+        </select>
+      </div>
+      <button class="btn block" type="submit">Simpan</button>
+    </form>`;
+}
+
+/* ---------- LEADS ---------- */
+function viewLeads() {
+  return `
+    <div class="panel" style="overflow:auto">
+      <table class="table">
+        <thead><tr><th>Nama</th><th>Layanan</th><th>Kontak</th><th>Budget</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${LEADS.map(l => `<tr>
+            <td><b>${UI.esc(l.name)}</b><br><span style="color:var(--ink-mute);font-size:12px">${UI.esc(l.brand || "")}</span></td>
+            <td>${UI.esc(l.serviceName || "-")}</td>
+            <td>${UI.esc(l.phone || "")}<br><span style="color:var(--ink-mute);font-size:12px">${UI.esc(l.email || "")}</span></td>
+            <td>${UI.esc(l.budget || "-")}</td>
+            <td><span class="tag ${l.status === "baru" ? "warn" : l.status === "selesai" ? "ok" : ""}">${UI.esc(l.status || "baru")}</span></td>
+            <td style="white-space:nowrap">
+              <button class="btn ghost sm" data-lead="${l.id}">Detail</button>
+              <button class="btn danger sm" data-del-l="${l.id}">Hapus</button>
+            </td>
+          </tr>`).join("") || `<tr><td colspan="6"><div class="empty">Belum ada pendaftaran klien.</div></td></tr>`}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+/* ---------- MESSAGES ---------- */
+function viewMessages() {
+  return `
+    <div class="panel" style="overflow:auto">
+      <table class="table">
+        <thead><tr><th>Nama</th><th>Email</th><th>Pesan</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${MESSAGES.map(m => `<tr>
+            <td><b>${UI.esc(m.name)}</b></td>
+            <td>${UI.esc(m.email || "-")}</td>
+            <td style="max-width:320px">${UI.esc(m.message || "")}</td>
+            <td>${UI.date(m.createdAt || Date.now())}</td>
+            <td><button class="btn danger sm" data-del-m="${m.id}">Hapus</button></td>
+          </tr>`).join("") || `<tr><td colspan="5"><div class="empty">Belum ada pesan.</div></td></tr>`}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+/* ---------- REVIEWS ---------- */
+function viewReviews() {
+  return `
+    <div class="panel" style="overflow:auto">
+      <table class="table">
+        <thead><tr><th>Nama</th><th>Layanan</th><th>Rating</th><th>Ulasan</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${REVIEWS.map(r => {
+            const svc = SERVICES.find(s => s.id === r.serviceId);
+            return `<tr>
+              <td><b>${UI.esc(r.name)}</b></td>
+              <td>${UI.esc(svc ? svc.name : "-")}</td>
+              <td>${"★".repeat(r.rating || 0)}</td>
+              <td style="max-width:300px">${UI.esc(r.text || "")}</td>
+              <td><span class="tag ${r.approved === false ? "bad" : "ok"}">${r.approved === false ? "Disembunyikan" : "Tampil"}</span></td>
+              <td style="white-space:nowrap">
+                <button class="btn ghost sm" data-toggle-r="${r.id}">${r.approved === false ? "Tampilkan" : "Sembunyikan"}</button>
+                <button class="btn danger sm" data-del-r="${r.id}">Hapus</button>
+              </td>
+            </tr>`;
+          }).join("") || `<tr><td colspan="6"><div class="empty">Belum ada ulasan.</div></td></tr>`}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+/* ---------- SETTINGS ---------- */
+function viewSettings() {
+  return `
+    <div class="panel panel-pad corner" style="max-width:640px">
+      <form id="settingsForm">
+        <div class="field"><label>Judul Form Pendaftaran</label><input class="input" name="formTitle" value="${UI.esc(SETTINGS.formTitle || "")}"></div>
+        <div class="field"><label>Catatan Form</label><textarea name="formNote">${UI.esc(SETTINGS.formNote || "")}</textarea></div>
+        <button class="btn" type="submit">Simpan Pengaturan</button>
+      </form>
+    </div>`;
+}
+
+/* ---------- BINDINGS ---------- */
+function bindTab() {
+  const c = document.getElementById("tabContent");
+
+  if (currentTab === "portfolio") {
+    c.querySelector("#addPortfolio").onclick = () => openForm("Tambah Portofolio", portfolioForm(), async (fd) => {
+      const media = (fd.get("media") || "").split("\n").map(x => x.trim()).filter(Boolean).map(x => x.startsWith("video:") ? { type: "video", url: x.slice(6) } : { type: "image", url: x });
+      await Store.add("portfolio", {
+        title: fd.get("title"), serviceId: fd.get("serviceId"), client: fd.get("client"), year: fd.get("year"),
+        summary: fd.get("summary"), cover: fd.get("cover"), media,
+        fields: { websiteUrl: fd.get("websiteUrl"), instagram: fd.get("instagram"), notes: fd.get("notes") }
+      });
+      closeModal(); await loadAll(); UI.toast("Portofolio ditambahkan.");
+    });
+    c.querySelectorAll("[data-edit-p]").forEach(b => b.onclick = () => {
+      const p = PORTFOLIO.find(x => x.id === b.dataset.editP);
+      openForm("Ubah Portofolio", portfolioForm(p), async (fd) => {
+        const media = (fd.get("media") || "").split("\n").map(x => x.trim()).filter(Boolean).map(x => x.startsWith("video:") ? { type: "video", url: x.slice(6) } : { type: "image", url: x });
+        await Store.update("portfolio", p.id, {
+          title: fd.get("title"), serviceId: fd.get("serviceId"), client: fd.get("client"), year: fd.get("year"),
+          summary: fd.get("summary"), cover: fd.get("cover"), media,
+          fields: { websiteUrl: fd.get("websiteUrl"), instagram: fd.get("instagram"), notes: fd.get("notes") }
+        });
+        closeModal(); await loadAll(); UI.toast("Portofolio diperbarui.");
+      });
+    });
+    c.querySelectorAll("[data-del-p]").forEach(b => b.onclick = async () => {
+      if (!confirm("Hapus portofolio ini?")) return;
+      await Store.remove("portfolio", b.dataset.delP); await loadAll(); UI.toast("Portofolio dihapus.");
+    });
+  }
+
+  if (currentTab === "services") {
+    c.querySelector("#addService").onclick = () => openForm("Tambah Layanan", serviceForm(), async (fd) => {
+      await Store.add("services", {
+        name: fd.get("name"), desc: fd.get("desc"), price: fd.get("price"), icon: fd.get("icon"),
+        active: fd.get("active") === "true"
+      });
+      closeModal(); await loadAll(); UI.toast("Layanan ditambahkan.");
+    });
+    c.querySelectorAll("[data-edit-s]").forEach(b => b.onclick = () => {
+      const s = SERVICES.find(x => x.id === b.dataset.editS);
+      openForm("Ubah Layanan", serviceForm(s), async (fd) => {
+        await Store.update("services", s.id, {
+          name: fd.get("name"), desc: fd.get("desc"), price: fd.get("price"), icon: fd.get("icon"),
+          active: fd.get("active") === "true"
+        });
+        closeModal(); await loadAll(); UI.toast("Layanan diperbarui.");
+      });
+    });
+    c.querySelectorAll("[data-del-s]").forEach(b => b.onclick = async () => {
+      if (!confirm("Hapus layanan ini?")) return;
+      await Store.remove("services", b.dataset.delS); await loadAll(); UI.toast("Layanan dihapus.");
+    });
+  }
+
+  if (currentTab === "leads") {
+    c.querySelectorAll("[data-lead]").forEach(b => b.onclick = () => {
+      const l = LEADS.find(x => x.id === b.dataset.lead);
+      openForm("Detail Lead", `
+        <dl class="kv" style="margin-bottom:18px">
+          <dt>Nama</dt><dd>${UI.esc(l.name)}</dd>
+          <dt>Brand</dt><dd>${UI.esc(l.brand || "-")}</dd>
+          <dt>WhatsApp</dt><dd>${UI.esc(l.phone || "-")}</dd>
+          <dt>Email</dt><dd>${UI.esc(l.email || "-")}</dd>
+          <dt>Layanan</dt><dd>${UI.esc(l.serviceName || "-")}</dd>
+          <dt>Budget</dt><dd>${UI.esc(l.budget || "-")}</dd>
+          <dt>Pesan</dt><dd>${UI.esc(l.message || "-")}</dd>
+        </dl>
+        <div class="field"><label>Ubah Status</label>
+          <select id="leadStatus">
+            ${["baru","dihubungi","deal","selesai"].map(s => `<option value="${s}" ${l.status === s ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+        </div>
+        <button class="btn block" id="saveLeadStatus">Simpan Status</button>`, null);
+      document.getElementById("saveLeadStatus").onclick = async () => {
+        await Store.update("leads", l.id, { status: document.getElementById("leadStatus").value });
+        closeModal(); await loadAll(); UI.toast("Status diperbarui.");
+      };
+    });
+    c.querySelectorAll("[data-del-l]").forEach(b => b.onclick = async () => {
+      if (!confirm("Hapus lead ini?")) return;
+      await Store.remove("leads", b.dataset.delL); await loadAll(); UI.toast("Lead dihapus.");
+    });
+  }
+
+  if (currentTab === "messages") {
+    c.querySelectorAll("[data-del-m]").forEach(b => b.onclick = async () => {
+      if (!confirm("Hapus pesan ini?")) return;
+      await Store.remove("messages", b.dataset.delM); await loadAll(); UI.toast("Pesan dihapus.");
+    });
+  }
+
+  if (currentTab === "reviews") {
+    c.querySelectorAll("[data-toggle-r]").forEach(b => b.onclick = async () => {
+      const r = REVIEWS.find(x => x.id === b.dataset.toggleR);
+      await Store.update("reviews", r.id, { approved: r.approved === false });
+      await loadAll(); UI.toast("Status ulasan diperbarui.");
+    });
+    c.querySelectorAll("[data-del-r]").forEach(b => b.onclick = async () => {
+      if (!confirm("Hapus ulasan ini?")) return;
+      await Store.remove("reviews", b.dataset.delR); await loadAll(); UI.toast("Ulasan dihapus.");
+    });
+  }
+
+  if (currentTab === "settings") {
+    c.querySelector("#settingsForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await Store.saveSettings({ formTitle: fd.get("formTitle"), formNote: fd.get("formNote") });
+      UI.toast("Pengaturan disimpan.");
+    };
+  }
+}
+
+/* ---------- MODAL HELPERS ---------- */
+function openForm(title, html, onSubmit) {
+  document.getElementById("modalTitle").textContent = title;
+  document.getElementById("modalBody").innerHTML = html;
+  document.getElementById("modalBack").classList.add("open");
+  const form = document.getElementById("modalBody").querySelector("form");
+  if (form && onSubmit) {
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      await onSubmit(new FormData(form));
+    };
+  }
+  const up = document.getElementById("coverUpload");
+  if (up) up.onchange = async () => {
+    if (!up.files[0]) return;
+    UI.toast("Mengunggah gambar…");
+    const url = await Store.uploadImage(up.files[0]);
+    const coverInput = document.querySelector('#portfolioForm [name="cover"]');
+    if (coverInput) coverInput.value = url;
+    UI.toast("Gambar siap dipakai.");
+  };
+}
+function closeModal() { document.getElementById("modalBack").classList.remove("open"); }
+document.getElementById("modalClose").onclick = closeModal;
+document.getElementById("modalBack").onclick = (e) => { if (e.target.id === "modalBack") closeModal(); };
+</script>
+</body>
+</html>

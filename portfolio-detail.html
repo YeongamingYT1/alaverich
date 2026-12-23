@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="night" data-biome="village">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Detail Proyek — Alaverich Jasa Digital</title>
+<meta name="description" content="Detail proyek portofolio Alaverich Jasa Digital: media, informasi klien, tautan, dan spesifikasi pekerjaan.">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="hud">
+  <div class="wrap hud-inner">
+    <a class="brand" href="index.html">
+      <img src="assets/img/logo-mark.png" alt="Logo Alaverich">
+      <span class="brand-txt"><b>ALAVERICH</b><span>Jasa Digital</span></span>
+    </a>
+    <nav class="nav">
+      <a href="index.html">Beranda</a>
+      <a href="portfolio.html">Portofolio</a>
+      <a href="about.html">Tentang</a>
+      <a href="daftar.html">Daftar Klien</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+    <div class="hud-actions">
+      <a class="btn sm" href="daftar.html">Mulai Proyek</a>
+      <button class="icon-btn burger" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<section style="padding-top:48px">
+  <div class="wrap" id="detailWrap">
+    <div class="empty">Memuat proyek…</div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-bottom" style="border-top:none;margin-top:0;padding-top:0">
+      <span>© 2026 Alaverich Jasa Digital.</span>
+      <a href="portfolio.html">← Semua Portofolio</a>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/js/app.js"></script>
+<script>
+document.addEventListener("store:ready", async () => {
+  const id = new URLSearchParams(location.search).get("id");
+  const wrap = document.getElementById("detailWrap");
+  try {
+  const [portfolio, services] = await Promise.all([Store.list("portfolio"), Store.list("services")]);
+  const p = portfolio.find(x => String(x.id) === String(id));
+  if (!p) {
+    wrap.innerHTML = `<div class="empty">Proyek tidak ditemukan. <a href="portfolio.html" style="color:var(--gold)">Kembali ke portofolio</a></div>`;
+    return;
+  }
+  const svc = services.find(s => s.id === p.serviceId);
+  document.title = p.title + " — Alaverich Jasa Digital";
+  const media = (p.media && p.media.length ? p.media : [{ type: "image", url: p.cover }]);
+  const f = p.fields || {};
+  const rows = [
+    ["Layanan", svc ? svc.name : "-"],
+    ["Klien", p.client || "-"],
+    ["Tahun", p.year || "-"],
+    f.websiteUrl ? ["Website", `<a href="${UI.esc(f.websiteUrl)}" target="_blank" rel="noopener" style="color:var(--gold)">${UI.esc(f.websiteUrl)}</a>`] : null,
+    f.instagram ? ["Instagram", UI.esc(f.instagram)] : null,
+    f.clientAccount ? ["Akun Klien", UI.esc(f.clientAccount)] : null,
+    f.videoUrl ? ["Video", `<a href="${UI.esc(f.videoUrl)}" target="_blank" rel="noopener" style="color:var(--gold)">${UI.esc(f.videoUrl)}</a>`] : null,
+    f.notes ? ["Catatan", UI.esc(f.notes)] : null
+  ].filter(Boolean);
+
+  wrap.innerHTML = `
+    <div class="sec-tag reveal">Quest // Detail Proyek</div>
+    <h1 class="reveal d1" style="font-size:clamp(30px,5vw,54px);margin-bottom:14px">${UI.esc(p.title)}</h1>
+    <p class="lead reveal d2" style="margin-bottom:30px">${UI.esc(p.summary || "")}</p>
+    <div class="media-grid reveal d2" style="grid-template-columns:repeat(2,1fr);margin-bottom:30px">
+      ${media.map(m => m.type === "video"
+        ? `<video src="${UI.esc(m.url)}" controls preload="metadata" style="aspect-ratio:16/9"></video>`
+        : `<img src="${UI.esc(m.url)}" alt="${UI.esc(p.title)}" style="aspect-ratio:16/9">`).join("")}
+    </div>
+    <div class="grid-2" style="align-items:start">
+      <div class="panel panel-pad corner reveal">
+        <h3 style="margin-bottom:16px">Informasi Proyek</h3>
+        <dl class="kv">${rows.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("")}</dl>
+      </div>
+      <div class="panel panel-pad corner reveal d1">
+        <h3 style="margin-bottom:10px">Butuh yang serupa?</h3>
+        <p class="lead" style="margin:0 0 18px">Ceritakan kebutuhan Anda, kami siapkan rencana dan estimasi biaya.</p>
+        <a class="btn" href="daftar.html">Daftar Sebagai Klien</a>
+      </div>
+    </div>`;
+  window.mountReveal();
+  } catch (error) {
+    console.error("Gagal memuat detail portofolio:", error);
+    wrap.innerHTML = `<div class="empty">Detail proyek gagal dimuat. Periksa koneksi Firestore dan coba muat ulang halaman.<br><small>${UI.esc(error.message || error)}</small></div>`;
+  }
+});
+</script>
+</body>
+</html>

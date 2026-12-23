@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="night" data-biome="village">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portofolio — Alaverich Jasa Digital</title>
+<meta name="description" content="Portofolio Alaverich Jasa Digital: website, redesign, social media design, dan video editing. Filter berdasarkan layanan dan lihat detail tiap proyek.">
+<meta name="keywords" content="portofolio jasa website, contoh desain social media, video editing, Alaverich">
+<meta property="og:title" content="Portofolio — Alaverich Jasa Digital">
+<meta property="og:description" content="Karya nyata untuk website, redesign, social media, dan video.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="hud">
+  <div class="wrap hud-inner">
+    <a class="brand" href="index.html">
+      <img src="assets/img/logo-mark.png" alt="Logo Alaverich">
+      <span class="brand-txt"><b>ALAVERICH</b><span>Jasa Digital</span></span>
+    </a>
+    <nav class="nav">
+      <a href="index.html">Beranda</a>
+      <a href="portfolio.html">Portofolio</a>
+      <a href="about.html">Tentang</a>
+      <a href="daftar.html">Daftar Klien</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+    <div class="hud-actions">
+      <a class="btn sm" href="daftar.html">Mulai Proyek</a>
+      <button class="icon-btn burger" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<section style="padding-top:56px">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="sec-tag reveal">Quest // Portofolio</div>
+        <h2 class="reveal d1">Karya yang sudah kami kerjakan</h2>
+      </div>
+      <p class="lead reveal d2">Saring berdasarkan layanan. Klik kartu untuk melihat detail lengkap.</p>
+    </div>
+    <div class="filters" id="filters"></div>
+    <div class="work-grid" id="workGrid"></div>
+  </div>
+</section>
+
+<!-- REVIEWS + FORM -->
+<section id="ulasan">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <div class="sec-tag reveal">Quest // Ulasan</div>
+        <h2 class="reveal d1">Ulasan klien</h2>
+      </div>
+      <p class="lead reveal d2">Pilih layanan yang ingin Anda ulas, lalu beri bintang.</p>
+    </div>
+    <div class="grid-2" style="align-items:start">
+      <div class="panel panel-pad corner reveal">
+        <h3 style="margin-bottom:16px">Tulis ulasan</h3>
+        <form id="reviewForm">
+          <div class="field">
+            <label>Nama Anda</label>
+            <input class="input" name="name" required placeholder="Nama atau inisial">
+          </div>
+          <div class="field">
+            <label>Layanan yang diulas</label>
+            <select name="serviceId" id="reviewService" required></select>
+          </div>
+          <div class="field">
+            <label>Rating</label>
+            <div class="stars" id="starPicker"></div>
+            <input type="hidden" name="rating" id="ratingInput" value="5">
+          </div>
+          <div class="field">
+            <label>Ulasan</label>
+            <textarea name="text" required placeholder="Ceritakan pengalaman Anda bekerja dengan Alaverich"></textarea>
+          </div>
+          <button class="btn block" type="submit">Kirim Ulasan</button>
+        </form>
+      </div>
+      <div id="reviewList" style="display:flex;flex-direction:column;gap:14px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- MODAL -->
+<div class="modal-back" id="modalBack">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3 id="modalTitle">Detail</h3>
+      <button class="modal-close" id="modalClose" aria-label="Tutup">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-bottom" style="border-top:none;margin-top:0;padding-top:0">
+      <span>© 2026 Alaverich Jasa Digital.</span>
+      <a href="index.html">Kembali ke Beranda</a>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/js/app.js"></script>
+<script>
+let ALL = [], SERVICES = [], activeFilter = "all";
+
+document.addEventListener("store:ready", async () => {
+  SERVICES = (await Store.list("services")).filter(s => s.active !== false);
+  ALL = await Store.list("portfolio");
+  renderFilters();
+  renderGrid();
+  renderReviews();
+  initReviewForm();
+});
+
+function renderFilters() {
+  const el = document.getElementById("filters");
+  el.innerHTML = `<button class="chip ${activeFilter === "all" ? "active" : ""}" data-f="all">Semua</button>` +
+    SERVICES.map(s => `<button class="chip ${activeFilter === s.id ? "active" : ""}" data-f="${s.id}">${UI.esc(s.name)}</button>`).join("");
+  el.querySelectorAll(".chip").forEach(c => c.onclick = () => { activeFilter = c.dataset.f; renderFilters(); renderGrid(); });
+}
+
+function renderGrid() {
+  const list = activeFilter === "all" ? ALL : ALL.filter(p => p.serviceId === activeFilter);
+  const el = document.getElementById("workGrid");
+  if (!list.length) { el.innerHTML = `<div class="empty">Belum ada karya untuk layanan ini.</div>`; return; }
+  el.innerHTML = list.map((p, i) => {
+    const svc = SERVICES.find(s => s.id === p.serviceId);
+    return `
+    <article class="work reveal d${(i % 3) + 1}" data-id="${p.id}">
+      <div class="work-thumb">
+        <img src="${UI.esc(p.cover || "assets/img/logo-lockup.png")}" alt="${UI.esc(p.title)}" loading="lazy">
+        <span class="badge">${UI.esc(svc ? svc.name : "Proyek")}</span>
+      </div>
+      <div class="work-body">
+        <h3>${UI.esc(p.title)}</h3>
+        <p>${UI.esc(p.summary || "")}</p>
+        <div class="work-foot"><span>${UI.esc(p.client || "")}</span><span>${UI.esc(p.year || "")}</span></div>
+      </div>
+    </article>`;
+  }).join("");
+  el.querySelectorAll(".work").forEach(w => w.onclick = () => openModal(w.dataset.id));
+  window.mountReveal();
+}
+
+function openModal(id) {
+  const p = ALL.find(x => x.id === id);
+  if (!p) return;
+  const svc = SERVICES.find(s => s.id === p.serviceId);
+  document.getElementById("modalTitle").textContent = p.title;
+  const media = (p.media && p.media.length ? p.media : [{ type: "image", url: p.cover }]);
+  document.getElementById("modalBody").innerHTML = `
+    <div class="media-grid" style="margin-bottom:18px">
+      ${media.map(m => m.type === "video"
+        ? `<video src="${UI.esc(m.url)}" controls preload="metadata"></video>`
+        : `<img src="${UI.esc(m.url)}" alt="${UI.esc(p.title)}">`).join("")}
+    </div>
+    <p class="lead" style="margin:0 0 16px">${UI.esc(p.summary || "")}</p>
+    <dl class="kv" style="margin-bottom:20px">
+      <dt>Layanan</dt><dd>${UI.esc(svc ? svc.name : "-")}</dd>
+      <dt>Klien</dt><dd>${UI.esc(p.client || "-")}</dd>
+      <dt>Tahun</dt><dd>${UI.esc(p.year || "-")}</dd>
+      ${p.fields && p.fields.websiteUrl ? `<dt>Website</dt><dd><a href="${UI.esc(p.fields.websiteUrl)}" target="_blank" rel="noopener" style="color:var(--gold)">${UI.esc(p.fields.websiteUrl)}</a></dd>` : ""}
+      ${p.fields && p.fields.instagram ? `<dt>Instagram</dt><dd>${UI.esc(p.fields.instagram)}</dd>` : ""}
+      ${p.fields && p.fields.notes ? `<dt>Catatan</dt><dd>${UI.esc(p.fields.notes)}</dd>` : ""}
+    </dl>
+    <a class="btn" href="portfolio-detail.html?id=${encodeURIComponent(p.id)}">Buka Halaman Detail</a>`;
+  document.getElementById("modalBack").classList.add("open");
+}
+document.getElementById("modalClose").onclick = () => document.getElementById("modalBack").classList.remove("open");
+document.getElementById("modalBack").onclick = (e) => { if (e.target.id === "modalBack") e.target.classList.remove("open"); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("modalBack").classList.remove("open"); });
+
+function renderReviews() {
+  Store.list("reviews").then(list => {
+    const approved = list.filter(r => r.approved !== false);
+    document.getElementById("reviewList").innerHTML = approved.map(r => {
+      const svc = SERVICES.find(s => s.id === r.serviceId);
+      return `
+      <article class="review">
+        <div class="stars">${UI.stars(r.rating)}</div>
+        <p>${UI.esc(r.text)}</p>
+        <div class="who">
+          <div class="avatar">${UI.esc((r.name || "?").charAt(0).toUpperCase())}</div>
+          <div><b>${UI.esc(r.name)}</b><span>${UI.esc(svc ? svc.name : "Klien")} · ${UI.date(r.createdAt || Date.now())}</span></div>
+        </div>
+      </article>`;
+    }).join("") || `<div class="empty">Belum ada ulasan.</div>`;
+  });
+}
+
+function initReviewForm() {
+  const sel = document.getElementById("reviewService");
+  sel.innerHTML = SERVICES.map(s => `<option value="${s.id}">${UI.esc(s.name)}</option>`).join("");
+  const picker = document.getElementById("starPicker");
+  const input = document.getElementById("ratingInput");
+  function draw(n) {
+    picker.innerHTML = [1,2,3,4,5].map(i => `<svg class="star ${i <= n ? "on" : ""}" data-v="${i}" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg>`).join("");
+    picker.querySelectorAll(".star").forEach(s => s.onclick = () => { input.value = s.dataset.v; draw(+s.dataset.v); });
+  }
+  draw(5);
+  document.getElementById("reviewForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    await Store.add("reviews", {
+      name: fd.get("name"), serviceId: fd.get("serviceId"), rating: +fd.get("rating"),
+      text: fd.get("text"), createdAt: Date.now(), approved: true
+    });
+    e.target.reset(); draw(5); input.value = 5;
+    UI.toast("Ulasan terkirim. Terima kasih!");
+    renderReviews();
+  };
+}
+</script>
+</body>
+</html>
